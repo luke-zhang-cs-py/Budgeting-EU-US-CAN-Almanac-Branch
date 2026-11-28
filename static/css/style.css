@@ -21,7 +21,7 @@
    ====================================================================== */
 :root {
   /* spacing: --space-N is N x 4px, so a step can be added without renaming the rest */
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;   /* 7: the sign-in card */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px; --space-16: 64px;   /* 16: above the sign-in form */
 
   /* typography: the portfolio's three families, self-hosted (fonts.css
      beside this file, no external request), and its 3x scale -- 16px body,
@@ -38,7 +38,9 @@
   --tracking-tight: -0.2px; --tracking-label: 0.04em; --tracking-wide: 0.05em; --tracking-caps: 0.06em;
 
   /* shape */
-  --radius-xs: 3px; --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px; --radius-xl: 10px; --radius-2xl: 12px;   /* 2xl: the sign-in card */
+  /* DESIGN.md: 4px at most, and only on controls -- buttons, fields, tags,
+     bars. Layout blocks (sections, rows, the totals) are square. */
+  --radius-xs: 2px; --radius-sm: 4px;
 }
 
 /* ---- themes. Colour lives here and nowhere else.
@@ -136,10 +138,11 @@ body {
 
 .totals {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1px; background: var(--color-border);
   border-bottom: 1px solid var(--color-border);
 }
-.total { background: var(--color-surface); padding: var(--space-4) var(--space-5); }
+/* Figures on the page itself, a hairline between them: no tile behind each. */
+.total { padding: var(--space-4) var(--space-6); border-right: 1px solid var(--color-border); }
+.total:last-child { border-right: none; }
 .total .label {
   display: block; color: var(--color-text-muted); font-size: var(--text-sm);
   text-transform: uppercase; letter-spacing: var(--tracking-caps);
@@ -154,14 +157,15 @@ body {
 
 /* ----------------------------------------------------------------- cards */
 
-main { padding: var(--space-4) var(--space-6) var(--space-8); display: grid; gap: var(--space-4); }
+main { padding: var(--space-6) var(--space-6) var(--space-8); display: grid; gap: var(--space-8); }
 /* min(): a phone is narrower than one 340px column, and a fixed minimum
    pushed the whole page sideways there */
-.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: var(--space-4); }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: var(--space-8); }
 
 .card {
-  background: var(--color-surface); border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5);
+  /* A section, not a box: space above it, one hairline, and its heading.
+     DESIGN.md's "hierarchy without boxes". */
+  border-top: 1px solid var(--color-border); padding: var(--space-4) 0 0;
   /* A grid item will not shrink below its content, so a wide table or a row
      of fields made the card -- and the page -- wider than a phone. With
      min-width: 0 the card keeps to its column and its content scrolls. */
@@ -193,7 +197,7 @@ input, select, button, .button {
   background: var(--color-surface-subtle); color: var(--color-text-primary);
   /* a field's edge is what identifies it as one, so it takes the 3:1 border;
      buttons are named by their label and go back to the quiet one below */
-  border: 1px solid var(--color-border-control); border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
   padding: var(--space-2) var(--space-3);
 }
 /* Anything numeric is monospace and tabular, in the form as well as the
@@ -287,11 +291,11 @@ button.ghost, .ghost.button {
 
 /* ---------------------------------------------------------------- lists */
 
-.rules { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+/* Rows in a list are separated by a hairline under each, not boxed. */
+.rules { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; }
 .rules li {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  background: var(--color-surface-subtle); border: 1px solid var(--color-border);
-  border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); font-size: var(--text-sm);
+  border-bottom: 1px solid var(--color-border); padding: var(--space-2) 0; font-size: var(--text-sm);
 }
 .rules .keyword { font-family: var(--font-mono); }
 .rules .amount {
@@ -349,7 +353,7 @@ button.ghost, .ghost.button {
  * "check the date" is not. */
 .needs {
   margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3);
-  background: var(--color-warning-subtle); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-warning-subtle);
   color: var(--color-warning); font-size: var(--text-sm);
 }
 .needs p { margin: 0 0 var(--space-1); }
@@ -359,7 +363,7 @@ button.ghost, .ghost.button {
  * checking the figures, not to be looked at. */
 .shotImage {
   display: block; margin-top: var(--space-3); max-width: 260px; max-height: 340px;
-  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
 }
 
 /* A button that reads as a link, for choosing one of the other figures the
@@ -372,9 +376,8 @@ button.ghost, .ghost.button {
 
 /* ---------------------------------------------------------- the estimate */
 .estimate {
-  margin-top: var(--space-3); padding: var(--space-3) var(--space-4);
-  background: var(--color-surface-subtle); border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  margin-top: var(--space-4); padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--color-border);
 }
 .estimate .line {
   display: flex; justify-content: space-between; gap: var(--space-3);
@@ -394,12 +397,12 @@ button.ghost, .ghost.button {
 /* One list shape for all three: a label and its detail on the left, a figure
  * on the right, controls after it. */
 .cards, .movers {
-  list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2);
+  list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid;
 }
 .cards li, .movers li, .rules li.subRow {
   display: flex; align-items: center; justify-content: space-between;
-  gap: var(--space-3); background: var(--color-surface-subtle); border: 1px solid var(--color-border);
-  border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); font-size: var(--text-sm);
+  gap: var(--space-3); border-bottom: 1px solid var(--color-border);
+  padding: var(--space-2) 0; font-size: var(--text-sm);
 }
 .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .when { color: var(--color-text-subtle); font-size: var(--text-xs); }
@@ -412,11 +415,11 @@ button.ghost, .ghost.button {
 
 /* The status glyph beside a subscription, so state is never colour alone. */
 .g { font-family: var(--font-mono); font-size: var(--text-xs); }
-.rules li.subRow.expected { border-color: var(--color-warning); }
+.rules li.subRow.expected { border-left: 2px solid var(--color-warning); padding-left: var(--space-2); }
 /* Receded, but by colour rather than opacity: opacity 0.6 took the hint text
    in a lapsed row to under 3:1, which no theme block could fix. The glyph
    and the words "not seen lately" carry the state; the dashed edge is extra. */
-.rules li.subRow.lapsed { border-style: dashed; }
+.rules li.subRow.lapsed { border-bottom-style: dashed; }
 .rules li.subRow.lapsed, .rules li.subRow.lapsed * { color: var(--color-text-subtle); }
 .rise { color: var(--color-warning); font-size: var(--text-xs); }
 
@@ -486,10 +489,10 @@ button.ghost, .ghost.button {
 .totals.one { grid-template-columns: 1fr; }
 
 .drop {
-  display: grid; place-items: center; gap: var(--space-1);
-  margin-top: var(--space-3); padding: var(--space-8) var(--space-5); cursor: pointer; text-align: center;
-  background: var(--color-surface-subtle); border: 1px dashed var(--color-border);
-  border-radius: var(--radius-xl);
+  display: grid; justify-items: start; gap: var(--space-1);
+  margin-top: var(--space-3); padding: var(--space-8) var(--space-6); cursor: pointer;
+  background: var(--color-surface-subtle); border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-sm);
 }
 .drop:hover, .drop.over { border-color: var(--color-accent); }
 .drop input[type="file"] {
@@ -512,5 +515,5 @@ button.ghost, .ghost.button {
 
 .shotImage {
   display: block; max-width: 220px; max-height: 300px;
-  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
 }

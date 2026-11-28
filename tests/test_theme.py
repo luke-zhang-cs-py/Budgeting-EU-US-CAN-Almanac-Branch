@@ -298,6 +298,36 @@ def test_no_rule_outside_the_theme_blocks_carries_a_raw_colour(name):
     assert not RAW_COLOUR.findall(inline), f"{name}: raw colour inline"
 
 
+# The blocks the pages are laid out in. DESIGN.md: hierarchy comes from type
+# and space, so none of these is a box -- at most a hairline on one edge.
+LAYOUT_BLOCKS = (".card", ".panel", ".tile", ".tiles", ".total", ".totals",
+                 ".gateCard", ".rules li", ".cards li", ".entries li",
+                 ".estimate")
+
+
+@pytest.mark.parametrize("name", sorted(ALL_STYLE))
+def test_layout_blocks_are_square_flat_and_unboxed(name):
+    """Radius 4px at most, and that only on controls; no drop shadow, since
+    nothing on these pages floats (no dialog, menu or toast); and a section,
+    a row or a figure is not given a background, a radius or a full border.
+    A regression here is the card grid DESIGN.md forbids coming back."""
+    css = _css(ALL_STYLE[name])
+    radii = re.findall(r"--radius-[\w-]+\s*:\s*([^;]+);", css) + re.findall(
+        r"border-radius\s*:\s*([^;]+);", css)
+    for value in radii:
+        for px in re.findall(r"(\d+(?:\.\d+)?)px", value):
+            assert float(px) <= 4, f"{name}: a {px}px radius ({value.strip()})"
+    assert "box-shadow" not in css, f"{name}: a shadow on something that " \
+                                    f"does not float"
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        names = {s.strip() for s in selector.split(",")}
+        if not names & set(LAYOUT_BLOCKS):
+            continue
+        boxed = re.findall(r"(?:^|;|\s)(background(?:-color)?|border-radius|"
+                           r"border)\s*:\s*(?!none)", body)
+        assert not boxed, f"{name}: {selector.strip()} is boxed by {boxed}"
+
+
 # What each page's rules can see: its own rules and the stylesheets it loads.
 LOADED = {
     "app": [APP_SHEETS["app"]],
