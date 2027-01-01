@@ -8,7 +8,7 @@ statements, 850 branches). The failure was
 `test_the_monthly_cost_excludes_what_has_lapsed`, red since 1 December
 because `upcoming.monthly_cost` read the wall clock (bug 6 below). After:
 **1,078 passed, 6 skipped** (1,084 collected), still 100% of lines and
-branches (2,951 statements, 862 branches). Every test written for a bug
+branches (2,952 statements, 862 branches). Every test written for a bug
 was watched failing against the old code first; the new guards were
 checked by breaking the code they guard. The three published pages were
 loaded in headless Chromium before and after.
