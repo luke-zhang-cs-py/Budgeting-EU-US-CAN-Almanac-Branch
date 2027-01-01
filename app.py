@@ -17,9 +17,10 @@ means touching one function of a dozen lines.
 """
 import datetime as dt
 import os
+import re
 
-from flask import (Flask, Response, jsonify, redirect, render_template,
-                   request, url_for)
+from flask import (Flask, Response, abort, jsonify, redirect,
+                   render_template, request, url_for)
 
 from core import auth
 from core import money
@@ -46,6 +47,15 @@ DEBUG = os.environ.get("FLASK_DEBUG", "").lower() in ("1", "true", "yes")
 # An upload larger than this is not a bank statement.
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 
+# ?month=, as every month in this app is written: the YYYY-MM prefix of an
+# ISO date. ASCII digits and a real month, because the value goes on to
+# strptime, calendar.monthrange and a LIKE pattern, and each of those fails
+# differently -- as a 500 -- on anything else.
+MONTH_FORMAT = re.compile(r"[1-9][0-9]{3}-(0[1-9]|1[0-2])")
+
+# Rows /api/transactions returns when the caller does not say.
+DEFAULT_ROW_LIMIT = 500
+
 
 class Context:
     """What every route group needs: where the data is, and how to reach it.
@@ -71,7 +81,26 @@ class Context:
         return db.session(self.directory)
 
     def month(self):
-        return request.args.get("month") or dt.date.today().strftime("%Y-%m")
+        """The month the request asks about, or this one."""
+        return self.month_given() or dt.date.today().strftime("%Y-%m")
+
+    def month_given(self):
+        """?month as asked, None when absent, and a 400 when not a month.
+
+        Refused here, once, rather than left to fail inside whichever module
+        reads it first: "2026-13" was a ValueError out of budgets._elapsed,
+        which is a 500 from the main page's own endpoint for a typo in the
+        address bar.
+        """
+        given = request.args.get("month")
+        if not given:
+            return None
+        if not MONTH_FORMAT.fullmatch(given):
+            refusal = jsonify({"error": f"not a month: {given!r}; "
+                                        f"expected YYYY-MM"})
+            refusal.status_code = 400
+            abort(refusal)
+        return given
 
 
 def create_app(directory=None, host=None):
@@ -261,15 +290,19 @@ def _reading(app, ctx):
 
     @app.route("/api/transactions")
     def transactions():
+        limit = _int_or_none(request.args.get("limit", DEFAULT_ROW_LIMIT))
+        if limit is None or limit < 1:
+            return jsonify({"error": "limit must be a whole number of rows, "
+                                     "1 or more"}), 400
         with ctx.connect() as conn:
             return jsonify({
                 "transactions": ledger.transactions(
                     conn,
-                    month=request.args.get("month") or None,
+                    month=ctx.month_given(),
                     category=request.args.get("category") or None,
                     search=request.args.get("q") or None,
                     directory=ctx.directory,
-                    limit=request.args.get("limit", 500)),
+                    limit=limit),
             })
 
     @app.route("/api/reconciles")
@@ -434,7 +467,7 @@ def _watching(app, ctx):
 def _exporting(app, ctx):
     @app.route("/export/transactions.csv")
     def export_transactions():
-        month = request.args.get("month") or None
+        month = ctx.month_given()
         with ctx.connect() as conn:
             text = export.transactions_csv(
                 conn, month=month,
