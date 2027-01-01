@@ -27,6 +27,7 @@ import datetime as dt
 import sqlite3
 
 from core import money
+from domain import db
 from fx import fxcost
 from fx import fxrates
 
@@ -270,8 +271,8 @@ def balances(connection, month=None, directory=None):
 
 
 def _rows_for(connection, card_id, month):
-    args = [card_id]
-    clause = "WHERE card_id = ? AND category != 'Income'"
+    args = [card_id, db.INCOME]
+    clause = "WHERE card_id = ? AND category != ?"
     if month:
         clause += " AND spent_on LIKE ?"
         args.append(f"{month}-%")
@@ -399,8 +400,8 @@ def measured_fee(connection, card_id, directory=None):
 
 def _as_dict(row):
     card = dict(row)
-    card["fee_percent"] = card["fee_bp"] / fxcost.BASIS_POINTS * 100
-    card["fee_text"] = f"{card['fee_percent']:.2f}%"
+    card["fee_percent"] = fxcost.fee_percent(card["fee_bp"])
+    card["fee_text"] = fxcost.percent_text(card["fee_bp"])
     card["label"] = (f"{card['name']} ..{card['mask']}" if card["mask"]
                      else card["name"])
     return card

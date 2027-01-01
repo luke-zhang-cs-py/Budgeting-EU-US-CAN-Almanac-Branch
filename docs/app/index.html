@@ -9,7 +9,10 @@
 
 <!-- Everything here runs in this browser. The one thing fetched is the rate
      file beside this page, which is why connect-src names 'self' and nothing
-     else: there is no server to send a purchase to. -->
+     else: there is no server to send a purchase to.
+     No frame-ancestors: a policy in a <meta> element cannot carry it -- the
+     browser ignores it and logs a console error on every load -- and
+     GitHub Pages sends no header that could. -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'none';
   script-src 'self';
@@ -18,8 +21,7 @@
   img-src 'self' data:;
   connect-src 'self';
   base-uri 'none';
-  form-action 'none';
-  frame-ancestors 'none'">
+  form-action 'none'">
 
 <script src="theme.js"></script>
 <link rel="stylesheet" href="../fonts.css">

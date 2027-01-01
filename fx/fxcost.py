@@ -78,6 +78,21 @@ def foreign_amount(description, billed_currency=None):
     return None
 
 
+def fee_percent(fee_bp):
+    """A fee in basis points as a percentage, for display: 250 -> 2.5."""
+    return fee_bp / BASIS_POINTS * 100
+
+
+def percent_text(fee_bp):
+    """A fee in basis points as a person reads it: 250 -> "2.50%".
+
+    Display only; nothing computes with it. The same f-string was written
+    out in four places -- three routes and the card listing -- which is four
+    chances to show one fee two ways.
+    """
+    return f"{fee_percent(fee_bp):.2f}%"
+
+
 def estimate(base_minor, rate, fee_bp=TYPICAL_CARD_FEE_BP):
     """What a euro purchase will bill, at `rate`, on a card charging `fee_bp`.
 

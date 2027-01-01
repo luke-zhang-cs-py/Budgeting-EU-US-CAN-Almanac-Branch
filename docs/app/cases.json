@@ -449,6 +449,21 @@
    "text": "1,234,567",
    "why": "the same with commas",
    "minor": 123456700
+  },
+  {
+   "text": "€ -52,30",
+   "why": "the minus after the marker, as a Dutch locale writes it",
+   "minor": -5230
+  },
+  {
+   "text": "−52,30",
+   "why": "the typographic minus a PDF or an OCR engine produces",
+   "minor": -5230
+  },
+  {
+   "text": "(12,34) EUR",
+   "why": "an accounting negative with the code after it",
+   "minor": -1234
   }
  ]
 }

@@ -109,12 +109,17 @@ var FX = (function () {
    * rather than a price. Here the text is typed or comes from a CSV, so the
    * two parsers genuinely differ, and the shared fixture caught the copy. */
   function parseMoney(text) {
-    var raw = String(text).trim();
+    /* U+2212, the typographic minus a PDF or an OCR engine writes. */
+    var raw = String(text).trim().replace(/\u2212/g, '-');
     if (!raw) { return null; }
 
-    /* Accounting negatives: (12,34) is -12.34 */
-    var negative = raw.charAt(0) === '-' ||
-      (raw.charAt(0) === '(' && raw.charAt(raw.length - 1) === ')');
+    /* A minus anywhere before the first digit, or accounting brackets around
+     * the digits: (12,34) is -12.34. Before the first digit rather than first
+     * in the text, because "€ -52,30" is how a Dutch locale writes a negative,
+     * and reading it as +52.30 turned an expense into income. */
+    var around = /^(\D*)\d(?:[\s\S]*\d)?(\D*)$/.exec(raw);
+    var negative = !!around && (around[1].indexOf('-') >= 0 ||
+      (around[1].indexOf('(') >= 0 && around[2].indexOf(')') >= 0));
 
     var cleaned = raw.replace(/[^\d,.\-+]/g, '').replace(/^[+-]+/, '');
     if (!/\d/.test(cleaned)) { return null; }

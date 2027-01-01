@@ -9,7 +9,9 @@ once made.
 The rest follow a theme worth stating: each checks a *refusal*. Security code
 that has only been tested doing the permitted thing has not been tested.
 """
+import importlib.util
 import os
+import re
 import sys
 
 import pytest
@@ -66,8 +68,26 @@ def test_it_refuses_to_bind_a_public_address_with_no_password(tmp_path):
 
     said = str(refused.value)
     assert "WALLET_PASSWORD_HASH" in said, "it must say what to set"
-    assert "python -m auth" in said, "and how to produce it"
     assert "127.0.0.1" in said, "and the way out"
+
+
+def test_the_refusal_names_a_command_that_exists(tmp_path):
+    """And how to produce the hash -- with a command that runs.
+
+    This asserted the literal "python -m auth", which stayed true after
+    auth.py moved into core/. The message then sent anyone deploying to a
+    module that no longer exists: `No module named auth`, at the one step
+    where the right answer matters most. So the module the message names
+    is resolved, not matched as text.
+    """
+    with pytest.raises(auth.Unsafe) as refused:
+        web.create_app(str(tmp_path), host="0.0.0.0")
+
+    named = re.search(r"python -m ([\w.]+)", str(refused.value))
+    assert named, "it must say how to produce the hash"
+    assert importlib.util.find_spec(named.group(1)) is not None, (
+        f"`python -m {named.group(1)}` names no module")
+    assert named.group(1) == auth.__name__, "and the one that prints it"
 
 
 @pytest.mark.parametrize("host", [

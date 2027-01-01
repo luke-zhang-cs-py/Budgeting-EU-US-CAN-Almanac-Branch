@@ -88,8 +88,9 @@ warning in a log is not a substitute.
 **A new module goes in a package, not at the root.** `core/` is the
 primitives with no first-party imports, `fx/` the rates and what a conversion
 costs, `domain/` the ledger and everything derived from it, `ingest/` the ways
-purchases get in. Only `app.py`, `auth.py` and `wsgi.py` live at the root, and
-only because two of them are entry points named from outside the repository.
+purchases get in. Only `app.py` and `wsgi.py` live at the root, and only
+because both are entry points named from outside the repository (`auth.py`
+lives in `core/` now; `python -m core.auth` prints a password hash).
 Imports are absolute and one per line — `from core import money` — so the
 dependency direction of any file is readable from its first screen, and
 `test_the_module_layers_do_not_cycle` asserts that direction never inverts.

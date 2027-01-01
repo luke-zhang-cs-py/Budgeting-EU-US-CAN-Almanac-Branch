@@ -42,8 +42,9 @@ POLICY = (
     "font-src data:; "
     "img-src data:; "
     "base-uri 'none'; "
-    "form-action 'none'; "
-    "frame-ancestors 'none'"
+    "form-action 'none'"
+    # No frame-ancestors: it is ignored in a <meta> policy, with a console
+    # error on every load, and a file opened from disk has no headers.
 )
 
 BANNER = """<!--

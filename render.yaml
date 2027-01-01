@@ -50,7 +50,7 @@ services:
       - key: SECRET_KEY
         generateValue: true
       # sync: false means "ask me, do not put it in the repository". Produce
-      # it with `python -m auth`, which asks for the password twice and
+      # it with `python -m core.auth`, which asks for the password twice and
       # prints only the scrypt hash.
       - key: WALLET_PASSWORD_HASH
         sync: false

@@ -1,5 +1,86 @@
 # Code audit
 
+## Audit of 31 December 2026
+
+Baseline on `main` (9f8ac0d), Python 3.12, the CI command: **1,025 passed,
+1 failed, 6 skipped** (1,032 collected), 100% of lines and branches (2,905
+statements, 850 branches). The failure was
+`test_the_monthly_cost_excludes_what_has_lapsed`, red since 1 December
+because `upcoming.monthly_cost` read the wall clock (bug 6 below). After:
+**1,078 passed, 6 skipped** (1,084 collected), still 100% of lines and
+branches (2,952 statements, 862 branches). Every test written for a bug
+was watched failing against the old code first; the new guards were
+checked by breaking the code they guard. The three published pages were
+loaded in headless Chromium before and after.
+
+### Bugs fixed
+
+1. **A minus after the currency marker was dropped** (functional, both
+   parsers). `money.parse` and `fx.js` read the sign from the first
+   character, so `"€ -52,30"` (a Dutch locale's negative), `"€-52.30"`,
+   `"EUR -5"` and the typographic minus U+2212 came back positive.
+   `layout.is_amount` accepts `"€-52.30"`, so a headerless export could
+   import expenses as income. Three cases added to `PARSES`;
+   `docs/app/cases.json` regenerated with `publish_rates.build` against the
+   shipped snapshot (no rate moved).
+2. **The refusal to bind publicly named a module that no longer exists**
+   (corrective). `python -m auth` since `auth.py` moved to `core/`; the test
+   asserted the stale literal. It now resolves the module the message names.
+3. **JPEG receipts were served as `image/jpg`** (integration), an
+   unregistered type, on a nosniff response. `receipts.MEDIA_TYPES`.
+4. **A receipt saved against a missing card was written, then refused**
+   (workflow). The 400 arrived with the row already in the ledger, and the
+   corrected re-send was a duplicate that could never take the card.
+5. **`?month=2026-13` was a 500** on the overview and seven other routes,
+   and went into the CSV download's filename as written; `?limit=abc` was a
+   500 too (runtime, input validation). `Context.month_given()`.
+6. **The subscription cost ignored `?month`** (logical). It and `rises`
+   read the wall clock while the rows answered for the month asked about.
+7. **A NaN or infinity from outside raised `InvalidOperation`** (runtime):
+   a live-rate source, a `<CURRATE>` in a .qfx, a cell in the rate cache.
+   None of those is caught as a `RateError`, so each was a 500.
+8. **curl handed back an HTTP error page as the download** (integration):
+   the fallback ran without `--fail`.
+9. **A background sweep that raised was invisible** (workflow), despite a
+   comment saying status() showed it.
+10. **An upload over 8 MB answered the API in HTML** (integration), which
+    the page's `api()` reported as a JSON parse error.
+11. **Every published page logged a console error** (corrective):
+    `frame-ancestors` in a `<meta>` policy is ignored by specification and
+    Chrome says so on each load. Removed from the three pages and the two
+    single-file builders; the server's real header keeps it.
+
+### Refactors (no behaviour change)
+
+- `fxrates`: one `_day()`/`_rate_cell()` reader for both files instead of
+  two loops under `except Exception`; `load()`'s file reading moved to
+  `_read_cache()`, bringing it from complexity 14 under the threshold (the
+  item left for later on 5 October).
+- `db.INCOME` for the `'Income'` literal in four queries and two modules.
+- `fxcost.fee_percent()` / `percent_text()` for four copies of one format.
+- `goals.AVERAGE_MONTH_DAYS` for a bare 30.44; `_needed` computed once.
+- `receipts.NOT_AN_IMAGE` for a message written twice; a dead line in
+  `ledger._converted`; `db.connect`'s docstring no longer claims foreign
+  keys are on.
+
+### Left for the owner
+
+- **Banker's rounding on display figures.** `round()` still produces the
+  averaged cents in `ledger.recurring`/`_price_shape`, the trend averages,
+  `cards.measured_fee` and several shares and percentages -- against
+  `money.round_half_up`'s own rule. Not changed here: it moves figures.
+- **Python 3.10 reached end of life in October 2026** and is still in the
+  CI matrix and the README badge.
+- **The published rate snapshots still end in September 2026**
+  (`tools/publish_rates.py`, `tools/publish_pound_rates.py`).
+- Whether to enable `PRAGMA foreign_keys`.
+- `trends.movers` averages a category over the months it appears in, not
+  over the window; `trends.category` always ends at the current month.
+- `docs/capture/rules.js` still refuses `"1.234.567"`, which the 5 October
+  grouping fix taught `money.py` and `fx.js` to read.
+- `goals.update`, `cards.archive` and `export.write` have tests and no
+  route.
+
 ## Audit of 5 October 2026
 
 Baseline: **899 passed, 2 failed, 3 skipped.** After: **906 passed, 3

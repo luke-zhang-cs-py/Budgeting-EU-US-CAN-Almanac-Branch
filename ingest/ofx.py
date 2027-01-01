@@ -112,7 +112,9 @@ def _rate(text):
         value = Decimal((text or "").strip())
     except InvalidOperation:
         return None
-    return value if value > 0 else None
+    # Not finite is not a rate either, and `NaN > 0` raises rather than
+    # answering False.
+    return value if value.is_finite() and value > 0 else None
 
 
 def _currency(chunk):

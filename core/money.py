@@ -39,6 +39,14 @@ _CLEAN = re.compile(r"[^\d,.\-+]")
 # thousand times too small.
 _REPEATED_GROUPS = re.compile(r"^\d{1,3}([.,])\d{3}(?:\1\d{3})+$")
 
+# What comes before the first digit and after the last, which is where a
+# written amount keeps its sign: "€ -52,30", "(12,34) EUR".
+_AROUND_DIGITS = re.compile(r"^(\D*)\d(?:.*\d)?(\D*)$", re.DOTALL)
+
+# The typographic minus. PDF statements and OCR engines produce it rather
+# than the ASCII hyphen, and _CLEAN would otherwise drop it as noise.
+_TYPOGRAPHIC_MINUS = "\u2212"
+
 
 class MoneyError(ValueError):
     """An amount that could not be read. Never a silent zero.
@@ -60,6 +68,7 @@ def parse(text):
         "12,34"     ->   1234     (European decimal comma)
         "12.34"     ->   1234     (Anglo decimal point)
         "-8,50"     ->   -850
+        "€ -8,50"   ->   -850     (the sign after the currency marker)
         "1 234,56"  ->  123456    (thin/normal space grouping)
 
     The rule is *the last separator present wins as the decimal point*, which
@@ -77,12 +86,11 @@ def parse(text):
         return text * _SCALE
     if isinstance(text, float):
         return _from_float(text)
-    raw = str(text).strip()
+    raw = str(text).strip().replace(_TYPOGRAPHIC_MINUS, "-")
     if not raw:
         raise MoneyError("empty amount")
 
-    # Accounting negatives: (12,34) means -12.34
-    negative = raw.startswith("-") or (raw.startswith("(") and raw.endswith(")"))
+    negative = _is_negative(raw)
     cleaned = _CLEAN.sub("", raw).lstrip("+-")
 
     # At least one digit, not merely at least one character.
@@ -125,6 +133,22 @@ def parse(text):
     frac = (frac + "00")[:MINOR_UNITS] if frac else "00"
     cents = int(whole) * _SCALE + int(frac)
     return -cents if negative else cents
+
+
+def _is_negative(raw):
+    """Whether a written amount is negative: a minus before its first digit,
+    or accounting brackets around its digits -- (12,34) means -12.34.
+
+    Before the first digit rather than at the start of the text. This asked
+    `raw.startswith("-")`, so "€ -52,30" -- how a Dutch locale writes a
+    negative -- came back as +52.30: an expense imported as income, the one
+    silent sign flip this project most needs not to make.
+    """
+    around = _AROUND_DIGITS.match(raw)
+    if not around:
+        return False
+    before, after = around.groups()
+    return "-" in before or ("(" in before and ")" in after)
 
 
 def _from_float(number):

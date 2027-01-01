@@ -238,6 +238,29 @@ def sweep(directory=None):
     return results
 
 
+def _sweep_quietly(directory=None):
+    """One background sweep that cannot take the timer down with it.
+
+    A failure is recorded as the last sweep's outcome rather than raised:
+    raising here would kill the timer and stop the watching silently, which
+    is worse than one failed sweep. It used to be dropped with `pass` under
+    a comment saying the problem was visible in status() -- and it was not,
+    because _last is written only once a sweep has succeeded. A locked
+    database left status() describing the last good sweep for as long as
+    the failure lasted.
+    """
+    try:
+        return sweep(directory)
+    except Exception as failure:
+        with _lock:
+            _last.update(
+                at=dt.datetime.now().isoformat(timespec="seconds"),
+                files=0, added=0,
+                problems=[{"file": None, "status": "failed",
+                           "why": f"{type(failure).__name__}: {failure}"}])
+        return None
+
+
 def start_watching(directory=None, interval=None):
     """Begin scanning in the background. Idempotent.
 
@@ -257,13 +280,7 @@ def start_watching(directory=None, interval=None):
         _running["stopping"] = False
 
     def tick():
-        try:
-            sweep(directory)
-        except Exception:
-            # A background sweep must not take the process down. The problem
-            # is visible in status(); raising here would kill the timer and
-            # stop the watching silently, which is worse than a failed sweep.
-            pass
+        _sweep_quietly(directory)
         arm()
 
     def arm():

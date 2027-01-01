@@ -88,15 +88,18 @@ def outstanding(connection, month=None, today=None):
     }
 
 
-def monthly_cost(connection):
+def monthly_cost(connection, month=None, today=None):
     """What the live subscriptions cost a month, and a year.
 
     Lapsed ones are excluded: counting a cancelled subscription in a running
     cost is how a figure like this stops being believed. The annual number is
     twelve times the monthly one and is labelled as a projection, because
     that is what it is -- not a sum of anything observed.
+
+    As of `month`, like status(). This read the wall clock, so a report for
+    a past month put that month's subscriptions beside today's cost.
     """
-    live = [row for row in status(connection)
+    live = [row for row in status(connection, month, today)
             if row["state"] in ("landed", "expected")]
     monthly = sum(row["expected_minor"] for row in live)
     return {
@@ -109,14 +112,14 @@ def monthly_cost(connection):
     }
 
 
-def rises(connection):
+def rises(connection, month=None, today=None):
     """Subscriptions that now cost more than they did, dearest jump first.
 
     The case this whole module is worth having for: a charge that goes up by
     a few euros is invisible in a monthly total and permanent once it is
     missed.
     """
-    found = [row for row in status(connection) if row["rise"]]
+    found = [row for row in status(connection, month, today) if row["rise"]]
     return sorted(found, key=lambda row: -row["rise"]["by_minor"])
 
 

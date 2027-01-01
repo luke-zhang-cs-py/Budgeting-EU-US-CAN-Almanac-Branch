@@ -1,6 +1,6 @@
 # Wallet — euro spending in CAD and USD
 
-[![CI](https://github.com/luke-zhang-cs-py/Budgeting-EU-to-CAD-USD-Automatic/actions/workflows/python-package.yml/badge.svg)](https://github.com/luke-zhang-cs-py/Budgeting-EU-to-CAD-USD-Automatic/actions/workflows/python-package.yml)
+[![CI](https://github.com/luke-zhang-cs-py/Budgeting-EU-US-CAN-Almanac-Branch/actions/workflows/python-package.yml/badge.svg)](https://github.com/luke-zhang-cs-py/Budgeting-EU-US-CAN-Almanac-Branch/actions/workflows/python-package.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-blue.svg)](https://www.python.org/)
 
@@ -10,15 +10,15 @@ published **on the day you spent it** — and shows what the card's markup cost.
 
 ### ▶ Try it now, no install
 
-- **[The wallet](https://luke-zhang-cs-py.github.io/Budgeting-EU-to-CAD-USD-Automatic/app/)** — record purchases and convert them, entirely in your browser
-- **[The capture page](https://luke-zhang-cs-py.github.io/Budgeting-EU-to-CAD-USD-Automatic/capture/)** — photograph a receipt on your phone and it reads the figures
+- **[The wallet](https://luke-zhang-cs-py.github.io/Budgeting-EU-US-CAN-Almanac-Branch/app/)** — record purchases and convert them, entirely in your browser
+- **[The capture page](https://luke-zhang-cs-py.github.io/Budgeting-EU-US-CAN-Almanac-Branch/capture/)** — photograph a receipt on your phone and it reads the figures
 
 ![Four purchases landing one at a time in the browser build, each converted at the rate published on the day it was spent; the Sunday purchase is marked as using Friday's rate, two days back](docs/demo.gif)
 
 *Running with no server. Watch the Sunday purchase (Deutsche Bahn, 6 Sep): the
 ECB published nothing that day, so it takes Friday's rate and says so — `+2d`.*
 
-**[Read the full write-up →](https://luke-zhang-cs-py.github.io/Budgeting-EU-to-CAD-USD-Automatic/)**
+**[Read the full write-up →](https://luke-zhang-cs-py.github.io/Budgeting-EU-US-CAN-Almanac-Branch/)**
 — how the screenshot reader decides what an amount is, why "real time" is the
 wrong promise for a card rate, and every bug this has had.
 (Or open [`docs/index.html`](docs/index.html) locally.)
@@ -108,7 +108,7 @@ for the Fly.io walkthrough and what the protection is and isn't.
 pytest -q
 ```
 
-1,032 tests, 100% of 2,905 statements — and that figure is itself checked, so it
+1,084 tests, 100% of 2,952 statements — and that figure is itself checked, so it
 can't quietly go stale.
 
 ## License

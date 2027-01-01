@@ -29,6 +29,10 @@ from domain import budgets
 # and the interface fills up with things that will be met next Tuesday.
 MINIMUM_TARGET_MINOR = 100
 
+# The mean length of a month in days (365.25 / 12), for turning the days to a
+# deadline into a number of monthly set-asides.
+AVERAGE_MONTH_DAYS = 30.44
+
 
 class GoalError(ValueError):
     """A goal could not be created or changed as asked."""
@@ -194,6 +198,7 @@ def progress(connection, month=None, today=None):
             remaining -= applied
 
         share = (applied / goal["target_minor"]) if goal["target_minor"] else 0
+        needed = _needed(goal, today)
         out.append(dict(goal, **{
             "this_month_minor": applied,
             "this_month_text": money.format(applied, goal["currency"]),
@@ -202,9 +207,8 @@ def progress(connection, month=None, today=None):
             "share": round(min(1.0, share), 4),
             "percent": round(min(100.0, share * 100), 1),
             "days_left": _days_left(goal["due_on"], today),
-            "monthly_needed_minor": _needed(goal, today),
-            "monthly_needed_text": money.format(_needed(goal, today) or 0,
-                                                goal["currency"]),
+            "monthly_needed_minor": needed,
+            "monthly_needed_text": money.format(needed or 0, goal["currency"]),
             # A goal in a currency this month's euro underspend cannot fund.
             # Said rather than shown as zero progress, which would read as
             # "you saved nothing" instead of "this is measured in dollars".
@@ -218,7 +222,7 @@ def _needed(goal, today):
     left = _days_left(goal["due_on"], today)
     if left is None or left <= 0:
         return None
-    months = max(1, round(left / 30.44))
+    months = max(1, round(left / AVERAGE_MONTH_DAYS))
     return int(-(-goal["target_minor"] // months))    # ceiling division
 
 

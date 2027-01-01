@@ -44,8 +44,11 @@ def get(url, timeout=DEFAULT_TIMEOUT):
     except (urllib.error.URLError, OSError, ValueError):
         pass
     try:
+        # --fail: without it curl exits 0 on a 404 or a 503 and its stdout is
+        # the error page, which this function would hand back as the file.
+        # urllib already raises on those, so the two attempts now agree.
         done = subprocess.run(
-            ["curl", "-sL", "--max-time", str(timeout), url],
+            ["curl", "-sL", "--fail", "--max-time", str(timeout), url],
             capture_output=True, timeout=timeout + CURL_GRACE)
         return done.stdout if done.returncode == 0 and done.stdout else None
     except (OSError, subprocess.SubprocessError):

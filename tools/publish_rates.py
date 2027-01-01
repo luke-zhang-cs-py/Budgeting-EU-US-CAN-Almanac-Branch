@@ -85,6 +85,9 @@ PARSES = [
     ("EUR 5", "a currency word in front of it"),
     ("1.234.567", "grouping all the way through, no decimals"),
     ("1,234,567", "the same with commas"),
+    ("€ -52,30", "the minus after the marker, as a Dutch locale writes it"),
+    ("\u221252,30", "the typographic minus a PDF or an OCR engine produces"),
+    ("(12,34) EUR", "an accounting negative with the code after it"),
 ]
 
 

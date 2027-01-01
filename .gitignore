@@ -38,6 +38,8 @@ venv/
 
 # Test artefacts
 .coverage
+.coverage.*
+coverage.json
 htmlcov/
 .pytest_cache/
 

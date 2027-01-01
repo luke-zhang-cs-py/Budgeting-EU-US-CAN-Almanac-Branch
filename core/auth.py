@@ -1,6 +1,6 @@
 """
-auth.py
--------
+core/auth.py
+------------
 A password, a session, and a CSRF token — so this can be reached from
 somewhere other than the machine it runs on.
 
@@ -135,7 +135,7 @@ def guard(host, password_hash=None, secret_key=None):
             f"refusing to bind {host} with no password.\n"
             f"This app holds your spending history and would be readable by "
             f"anyone who can reach that address.\n"
-            f"Set {PASSWORD_VAR} to a hash from:  python -m auth\n"
+            f"Set {PASSWORD_VAR} to a hash from:  python -m core.auth\n"
             f"or bind 127.0.0.1 instead.")
 
     if not secret_key or len(str(secret_key)) < 32:

@@ -58,6 +58,16 @@ MAGIC = (
 # WebP is "RIFF....WEBP" -- a container, so the marker is not at offset zero.
 RIFF_WEBP = (b"RIFF", b"WEBP")
 
+# What an upload that is none of those is told, by the route and by store().
+NOT_AN_IMAGE = ("that is not an image this app recognises; a PNG, JPEG, GIF, "
+                "BMP or WebP screenshot is what it expects")
+
+# The registered media type for each suffix above, for serving a stored file
+# back. Not "image/" plus the suffix: that made JPEG "image/jpg", which is
+# not a registered type, on responses that also send nosniff.
+MEDIA_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif",
+               ".bmp": "image/bmp", ".webp": "image/webp"}
+
 # A currency marker sitting on or beside the number. "$" is deliberately not
 # resolved to a currency: on a CIBC statement it is Canadian and on a US
 # receipt it is not, and there is nothing in a screenshot that settles it.
@@ -456,9 +466,7 @@ def store(payload, directory=None):
     """
     suffix = kind_of(payload)
     if not suffix:
-        raise ReceiptError(
-            "that is not an image this app recognises; a PNG, JPEG, GIF, BMP "
-            "or WebP screenshot is what it expects")
+        raise ReceiptError(NOT_AN_IMAGE)
 
     name = hashlib.sha256(payload).hexdigest()[:db.DIGEST_CHARS] + suffix
     where = os.path.join(folder(directory), name)

@@ -155,6 +155,15 @@ def test_how_name_and_memo_are_combined(name, memo, expected):
     assert ofx._describe(name, memo) == expected
 
 
+@pytest.mark.parametrize("text", ["NaN", "sNaN", "-Infinity", "Infinity"])
+def test_a_rate_that_is_not_a_number_is_no_rate(text):
+    """Decimal("NaN") parses, and `value > 0` on it raises InvalidOperation.
+    One malformed <CURRATE> in a dropped-in .qfx took the whole import down
+    with a 500 (or, from the watched folder, silently) instead of reading
+    the row as carrying no rate."""
+    assert ofx._rate(text) is None
+
+
 def test_a_zero_rate_is_treated_as_no_rate():
     """Some banks emit <CURRATE>0</CURRATE> on domestic rows. Dividing by it
     later would raise, where the honest answer is "not a conversion"."""

@@ -296,6 +296,28 @@ def test_an_upload_that_is_not_an_image_is_a_400(client, payload, why):
     assert upload(client, "/api/receipt/read", payload).status_code == 400, why
 
 
+def test_an_upload_over_the_limit_is_refused_in_json(client):
+    """Every /api/ answer is read by fetch() as JSON, and Werkzeug's own 413
+    is an HTML page -- so a photo of a receipt over the limit (a modern
+    phone's full-resolution JPEG can be) surfaced on the page as a JSON
+    parse error, "Unexpected token '<'", instead of as what went wrong."""
+    big = PNG + b"x" * web.MAX_UPLOAD_BYTES
+    reply = upload(client, "/api/receipt/read", big)
+    assert reply.status_code == 413
+    assert "MB" in reply.get_json()["error"]
+
+
+def test_an_oversized_form_off_the_api_keeps_its_own_page(client):
+    """Only the API answers in JSON; a page's form post is not a fetch()."""
+    # With a token in the session and none in the header, the CSRF check
+    # reads the form -- which is where the limit bites a plain form post.
+    client.get("/")
+    reply = client.post("/logout", data={"csrf_token": "x" * (
+        web.MAX_UPLOAD_BYTES + 1)}, no_csrf=True)
+    assert reply.status_code == 413
+    assert not reply.is_json
+
+
 def test_no_file_at_all_is_a_400(client):
     assert client.post("/api/receipt/read").status_code == 400
 
@@ -373,6 +395,28 @@ def test_a_stored_screenshot_can_be_served_back(client, monkeypatch):
     assert reply.get_data() == PNG
 
 
+@pytest.mark.parametrize("payload,mimetype", [
+    (b"\xff\xd8\xff\xe0" + b"a phone photo", "image/jpeg"),
+    (b"GIF89a" + b"an animation", "image/gif"),
+    (b"BM" + b"a bitmap", "image/bmp"),
+    (b"RIFF\x00\x00\x00\x00WEBP" + b"a webp", "image/webp"),
+])
+def test_every_kind_of_screenshot_is_served_as_its_registered_type(
+        client, monkeypatch, payload, mimetype):
+    """A JPEG went out as "image/jpg", built from the ".jpg" suffix.
+
+    That is not a registered type. Browsers mostly render it anyway, but
+    this app sends nosniff on every response, which is a promise that the
+    Content-Type is the truth -- and for the commonest format a phone
+    camera produces, it was not.
+    """
+    stub_engine(monkeypatch, [a_box("-52,30 EUR", height=34)])
+    stored = upload(client, "/api/receipt/read", payload).get_json()["stored"]
+    reply = client.get(f"/receipt/{stored}")
+    assert reply.status_code == 200
+    assert reply.mimetype == mimetype
+
+
 @pytest.mark.parametrize("name", [
     "../../../etc/passwd", "nope.png", "0" * 32 + ".png",
 ])
@@ -426,6 +470,19 @@ def test_the_subscription_report_finds_a_rise(client):
     assert body["rises"][0]["rise"]["by_minor"] == 500
 
 
+def test_the_subscription_cost_is_for_the_month_asked_about(client):
+    """One report, one month. The rows answered for ?month and the cost for
+    today, so looking back at September showed Netflix as landed and a
+    monthly cost of nothing -- it had lapsed by the wall clock."""
+    for month in ("2026-07", "2026-08", "2026-09"):
+        post(client, "/api/transaction", date=f"{month}-11",
+             description="NETFLIX.COM", amount="13.99")
+    body = client.get("/api/subscriptions?month=2026-09").get_json()
+    assert [r["state"] for r in body["rows"]] == ["landed"]
+    assert body["cost"]["count"] == 1
+    assert body["cost"]["monthly_minor"] == 1399
+
+
 def test_a_goal_can_be_created_listed_and_removed(client):
     reply = post(client, "/api/goals", name="Flight home", target="600",
                  due_on="2026-12-20")
@@ -473,6 +530,28 @@ def test_saving_a_receipt_against_a_card_that_is_not_there_is_a_400(client):
     assert post(client, "/api/receipt/save", date="2026-09-08",
                 description="REWE", amount="52.30",
                 card_id=999).status_code == 400
+
+
+def test_a_refused_save_records_nothing(client):
+    """The 400 used to arrive after the purchase had been written.
+
+    The row was inserted first and the card checked second, so the caller
+    was told the save failed while the purchase sat in the ledger with no
+    card. Sending it again with the right card then came back "duplicate"
+    -- and a duplicate deliberately keeps what the first save gave it -- so
+    the card could never be attached that way. A refusal has to mean that
+    nothing happened.
+    """
+    fields = {"date": "2026-09-08", "description": "REWE", "amount": "52.30"}
+    assert post(client, "/api/receipt/save", card_id=999,
+                **fields).status_code == 400
+    assert client.get("/api/transactions").get_json()["transactions"] == []
+
+    cid = a_card(client)
+    again = post(client, "/api/receipt/save", card_id=cid, **fields)
+    assert again.status_code == 201
+    row = client.get("/api/transactions").get_json()["transactions"][0]
+    assert row["card_id"] == cid
 
 
 def test_estimating_nothing_is_a_400(client, monkeypatch):

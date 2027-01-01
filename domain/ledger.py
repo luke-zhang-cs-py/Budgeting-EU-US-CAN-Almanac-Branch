@@ -26,7 +26,7 @@ from fx import fxrates
 # difference between a tracker somebody uses and one they abandon on setup.
 DEFAULT_CATEGORIES = (
     "Groceries", "Eating out", "Transport", "Housing", "Utilities",
-    "Health", "Shopping", "Entertainment", "Travel", "Fees", "Income",
+    "Health", "Shopping", "Entertainment", "Travel", "Fees", db.INCOME,
     db.UNCATEGORISED,
 )
 
@@ -268,7 +268,6 @@ def _converted(row, directory=None):
     indistinguishable from a free purchase.
     """
     out = dict(row)
-    out["spent_on"] = row["spent_on"]
     out["amount_eur_text"] = money.format(row["amount_eur"], "EUR")
     out["rate_note"] = ""
     out["rate_date"] = ""
@@ -349,8 +348,8 @@ def totals_by_category(connection, month=None):
     salary would swamp the categories and a budget comparison would be
     nonsense.
     """
-    args = []
-    where = "WHERE category != 'Income'"
+    args = [db.INCOME]
+    where = "WHERE category != ?"
     if month:
         where += " AND spent_on LIKE ?"
         args.append(f"{month}-%")
@@ -363,8 +362,8 @@ def monthly_totals(connection, limit=12):
     """[(month, cents)] newest first -- the trend line."""
     return [(row["m"], row["total"]) for row in connection.execute(
         "SELECT substr(spent_on, 1, 7) AS m, SUM(amount_eur) AS total "
-        "FROM transactions WHERE category != 'Income' "
-        "GROUP BY m ORDER BY m DESC LIMIT ?", (int(limit),))]
+        "FROM transactions WHERE category != ? "
+        "GROUP BY m ORDER BY m DESC LIMIT ?", (db.INCOME, int(limit)))]
 
 
 def recurring(connection, min_occurrences=3, tolerance_cents=200):
@@ -382,8 +381,8 @@ def recurring(connection, min_occurrences=3, tolerance_cents=200):
     rows = connection.execute(
         "SELECT merchant, substr(spent_on, 1, 7) AS m, "
         "       AVG(amount_eur) AS avg_cents, COUNT(*) AS n "
-        "FROM transactions WHERE merchant != '' AND category != 'Income' "
-        "GROUP BY merchant, m").fetchall()
+        "FROM transactions WHERE merchant != '' AND category != ? "
+        "GROUP BY merchant, m", (db.INCOME,)).fetchall()
 
     by_merchant = {}
     for row in rows:

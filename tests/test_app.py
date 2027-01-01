@@ -118,6 +118,47 @@ def test_a_row_can_be_recategorised_and_deleted(client):
     assert client.get("/api/transactions").get_json()["transactions"] == []
 
 
+@pytest.mark.parametrize("url", [
+    "/api/overview?month=2026-13",
+    "/api/overview?month=September",
+    "/api/reconciles?month=0000-01",
+    "/api/cards?month=2026-9",
+    "/api/trends?month=2026-00",
+    "/api/trends/Groceries?month=26-09",
+    "/api/subscriptions?month=2026-09-01",
+    "/api/goals?month=x",
+    "/api/transactions?month=2026-13",
+    "/export/summary.csv?month=2026-13",
+    '/export/transactions.csv?month=x";%20filename=evil.sh',
+])
+def test_a_malformed_month_is_a_400_not_a_500(client, url):
+    """?month reached strptime, calendar.monthrange and int() unchecked.
+
+    "2026-13" raised ValueError out of budgets._elapsed -- a 500 from the
+    main page's own endpoint for a typo in the address bar -- and on the
+    export it went into the Content-Disposition filename as written.
+    """
+    reply = client.get(url)
+    assert reply.status_code == 400
+    assert "month" in reply.get_json()["error"]
+
+
+@pytest.mark.parametrize("limit", ["abc", "1.5", "0", "-1"])
+def test_a_malformed_row_limit_is_a_400_not_a_500(client, limit):
+    """int("abc") in ledger.transactions was a 500."""
+    reply = client.get(f"/api/transactions?limit={limit}")
+    assert reply.status_code == 400
+    assert "limit" in reply.get_json()["error"]
+
+
+def test_a_row_limit_still_limits(client):
+    for shop in ("ALDI", "LIDL", "REWE"):
+        post(client, "/api/transaction", date="2026-02-02",
+             description=shop, amount="5")
+    body = client.get("/api/transactions?limit=2").get_json()
+    assert len(body["transactions"]) == 2
+
+
 def test_an_empty_category_is_refused(client):
     tid = post(client, "/api/transaction", date="2026-02-02",
                description="Tesco", amount="45,50").get_json()["id"]

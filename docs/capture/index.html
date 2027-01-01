@@ -11,7 +11,10 @@
 <!-- The reader is fetched from a CDN and runs in a worker, which is why
      script-src names jsdelivr and worker-src allows blob:. Everything else
      stays closed: there is no connect-src for a server, because there is no
-     server -- nothing on this page can send your purchases anywhere. -->
+     server -- nothing on this page can send your purchases anywhere.
+     No frame-ancestors: a policy in a <meta> element cannot carry it -- the
+     browser ignores it and logs a console error on every load -- and
+     GitHub Pages sends no header that could. -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'none';
   script-src 'self' https://cdn.jsdelivr.net 'unsafe-eval';
@@ -22,8 +25,7 @@
   img-src 'self' data: blob:;
   connect-src https://cdn.jsdelivr.net data: blob:;
   base-uri 'none';
-  form-action 'none';
-  frame-ancestors 'none'">
+  form-action 'none'">
 
 <script src="theme.js"></script>
 <link rel="stylesheet" href="../fonts.css">

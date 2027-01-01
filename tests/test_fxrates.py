@@ -245,3 +245,31 @@ def test_an_ecb_day_with_nothing_but_gaps_is_skipped_on_refresh(tmp_path,
 
     assert fxrates.refresh(str(tmp_path)) is True
     assert fxrates.coverage(str(tmp_path))["days"] == 2
+
+
+@pytest.mark.parametrize("cell", ["NaN", "sNaN", "Infinity", "abc"])
+def test_a_cached_rate_that_is_not_a_rate_is_left_out(tmp_path, cell):
+    """Decimal() reads "NaN" without complaint, and the first comparison
+    against it raises InvalidOperation -- which is not a RateError, so
+    convert_all did not catch it and every page that converts a purchase
+    answered 500. A cache is a file on disk somebody can edit; a cell that
+    is not a finite number is a day with no rate, like a blank one. (Zero
+    and negatives are left alone: they parse, and money.convert already
+    refuses them with a reason.)"""
+    path = write_cache(tmp_path, EASTER_2026)
+    with open(path, "a", encoding="utf-8", newline="") as handle:
+        handle.write(f"2026-04-03,{cell},{cell}\n")
+    out = fxrates.convert_all(5230, dt.date(2026, 4, 3), str(tmp_path))
+    assert out["CAD"]["used"] == dt.date(2026, 4, 2)
+    assert out["CAD"]["cents"] == money.convert(5230, "1.6033")
+
+
+def test_an_ecb_rate_that_is_not_a_rate_is_left_out_on_refresh(
+        tmp_path, monkeypatch):
+    serve_ecb(monkeypatch, "Date, USD, CAD,\n"
+                           "2026-04-07, 1.1700, 1.6100,\n"
+                           "2026-04-06, NaN, Infinity,\n"
+                           "2026-04-02, 1.1614, 1.6033,\n")
+
+    assert fxrates.refresh(str(tmp_path)) is True
+    assert fxrates.coverage(str(tmp_path))["days"] == 2

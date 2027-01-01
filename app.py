@@ -17,9 +17,10 @@ means touching one function of a dozen lines.
 """
 import datetime as dt
 import os
+import re
 
-from flask import (Flask, Response, jsonify, redirect, render_template,
-                   request, url_for)
+from flask import (Flask, Response, abort, jsonify, redirect,
+                   render_template, request, url_for)
 
 from core import auth
 from core import money
@@ -46,6 +47,15 @@ DEBUG = os.environ.get("FLASK_DEBUG", "").lower() in ("1", "true", "yes")
 # An upload larger than this is not a bank statement.
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 
+# ?month=, as every month in this app is written: the YYYY-MM prefix of an
+# ISO date. ASCII digits and a real month, because the value goes on to
+# strptime, calendar.monthrange and a LIKE pattern, and each of those fails
+# differently -- as a 500 -- on anything else.
+MONTH_FORMAT = re.compile(r"[1-9][0-9]{3}-(0[1-9]|1[0-2])")
+
+# Rows /api/transactions returns when the caller does not say.
+DEFAULT_ROW_LIMIT = 500
+
 
 class Context:
     """What every route group needs: where the data is, and how to reach it.
@@ -71,7 +81,26 @@ class Context:
         return db.session(self.directory)
 
     def month(self):
-        return request.args.get("month") or dt.date.today().strftime("%Y-%m")
+        """The month the request asks about, or this one."""
+        return self.month_given() or dt.date.today().strftime("%Y-%m")
+
+    def month_given(self):
+        """?month as asked, None when absent, and a 400 when not a month.
+
+        Refused here, once, rather than left to fail inside whichever module
+        reads it first: "2026-13" was a ValueError out of budgets._elapsed,
+        which is a 500 from the main page's own endpoint for a typo in the
+        address bar.
+        """
+        given = request.args.get("month")
+        if not given:
+            return None
+        if not MONTH_FORMAT.fullmatch(given):
+            refusal = jsonify({"error": f"not a month: {given!r}; "
+                                        f"expected YYYY-MM"})
+            refusal.status_code = 400
+            abort(refusal)
+        return given
 
 
 def create_app(directory=None, host=None):
@@ -89,7 +118,7 @@ def create_app(directory=None, host=None):
     auth.configure(app, host or HOST)
 
     context = Context(directory)
-    for register in (_gatekeeping, _sessions,
+    for register in (_gatekeeping, _limits, _sessions,
                      _pages, _reading, _writing, _importing,
                      _budgets, _rules_and_rates, _watching, _exporting,
                      _receipts, _receipt_files, _live, _cards,
@@ -157,6 +186,31 @@ def _gatekeeping(app, ctx):
     @app.after_request
     def headers(response):
         return auth.harden(response, app.config.get("WALLET_PUBLIC", False))
+
+
+def _limits(app, ctx):
+    """What a request over MAX_UPLOAD_BYTES is told.
+
+    Its own group rather than a third function inside _gatekeeping, which
+    it pushed to cyclomatic complexity 11 -- the same reason the routes are
+    registered in groups at all.
+    """
+
+    @app.errorhandler(413)
+    def too_large(error):
+        """An upload over MAX_UPLOAD_BYTES, said in the form the caller reads.
+
+        The same split as the checks above. Werkzeug's own 413 is an HTML
+        page, and every /api/ answer is read by fetch() as JSON -- so a
+        receipt photo over the limit surfaced as "Unexpected token '<'"
+        rather than as what went wrong.
+        """
+        if request.path.startswith("/api/"):
+            return jsonify({
+                "error": f"that upload is larger than the "
+                         f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB this app "
+                         f"accepts"}), 413
+        return error
 
 
 def _sessions(app, ctx):
@@ -261,15 +315,19 @@ def _reading(app, ctx):
 
     @app.route("/api/transactions")
     def transactions():
+        limit = _int_or_none(request.args.get("limit", DEFAULT_ROW_LIMIT))
+        if limit is None or limit < 1:
+            return jsonify({"error": "limit must be a whole number of rows, "
+                                     "1 or more"}), 400
         with ctx.connect() as conn:
             return jsonify({
                 "transactions": ledger.transactions(
                     conn,
-                    month=request.args.get("month") or None,
+                    month=ctx.month_given(),
                     category=request.args.get("category") or None,
                     search=request.args.get("q") or None,
                     directory=ctx.directory,
-                    limit=request.args.get("limit", 500)),
+                    limit=limit),
             })
 
     @app.route("/api/reconciles")
@@ -434,7 +492,7 @@ def _watching(app, ctx):
 def _exporting(app, ctx):
     @app.route("/export/transactions.csv")
     def export_transactions():
-        month = request.args.get("month") or None
+        month = ctx.month_given()
         with ctx.connect() as conn:
             text = export.transactions_csv(
                 conn, month=month,
@@ -528,7 +586,7 @@ def _receipt_files(app, ctx):
         with open(where, "rb") as handle:
             body = handle.read()
         kind = receipts.kind_of(body) or ".png"
-        return Response(body, mimetype=f"image/{kind.lstrip('.')}")
+        return Response(body, mimetype=receipts.MEDIA_TYPES[kind])
 
 
 def _live(app, ctx):
@@ -583,8 +641,8 @@ def _live(app, ctx):
             "converted_text": money.format(out["converted_minor"], target),
             "fee_text": money.format(out["fee_minor"], target),
             "total_text": money.format(out["total_minor"], target),
-            "fee_percent": fee_bp / fxcost.BASIS_POINTS * 100,
-            "fee_percent_text": f"{fee_bp / fxcost.BASIS_POINTS * 100:.2f}%",
+            "fee_percent": fxcost.fee_percent(fee_bp),
+            "fee_percent_text": fxcost.percent_text(fee_bp),
             "published": got["published"],
             "daily_reference": got["daily_reference"],
         }))
@@ -598,8 +656,7 @@ def _cards(app, ctx):
                 "cards": cards.balances(conn, ctx.month(), ctx.directory),
                 "currencies": list(money.CURRENCIES),
                 "default_fee_bp": cards.DEFAULT_FEE_BP,
-                "default_fee_text":
-                    f"{cards.DEFAULT_FEE_BP / fxcost.BASIS_POINTS * 100:.2f}%",
+                "default_fee_text": fxcost.percent_text(cards.DEFAULT_FEE_BP),
             })
 
     @app.route("/api/cards", methods=["POST"])
@@ -659,8 +716,7 @@ def _card_insight(app, ctx):
         return jsonify(dict(
             found, available=True,
             percent_text=f"{found['percent']:.2f}%",
-            published_text=(
-                f"{found['published_bp'] / fxcost.BASIS_POINTS * 100:.2f}%")))
+            published_text=fxcost.percent_text(found["published_bp"])))
 
     @app.route("/api/transaction/<int:tid>/card", methods=["POST"])
     def attribute_card(tid):
@@ -703,8 +759,8 @@ def _goals_and_subscriptions(app, ctx):
             return jsonify({
                 "rows": upcoming.status(conn, ctx.month()),
                 "outstanding": upcoming.outstanding(conn, ctx.month()),
-                "cost": upcoming.monthly_cost(conn),
-                "rises": upcoming.rises(conn),
+                "cost": upcoming.monthly_cost(conn, ctx.month()),
+                "rises": upcoming.rises(conn, ctx.month()),
             })
 
     @app.route("/api/goals")
@@ -764,7 +820,16 @@ def _record_confirmed(conn, body, amount, stored):
     before the route groups. The branching is all here: what the ledger says
     happened, whether there is a screenshot to attach, and whether a card was
     named.
+
+    The card is checked before anything is written. It was checked after,
+    so a save against a card that did not exist answered 400 with the
+    purchase already in the ledger -- and the corrected re-send was a
+    duplicate, which by design keeps what the first save gave it.
     """
+    card_id = _int_or_none(body.get("card_id"))
+    if card_id and not cards.get(conn, card_id):
+        return jsonify({"error": "no such card"}), 400
+
     try:
         tid, how = ledger.add(
             conn, body.get("date") or dt.date.today().isoformat(),
@@ -785,12 +850,8 @@ def _record_confirmed(conn, body, amount, stored):
             conn.execute("UPDATE transactions SET receipt = ? WHERE id = ?",
                          (stored, tid))
             conn.commit()
-        card_id = _int_or_none(body.get("card_id"))
         if card_id:
-            try:
-                cards.attribute(conn, tid, card_id)
-            except cards.CardError as bad:
-                return jsonify({"error": str(bad)}), 400
+            cards.attribute(conn, tid, card_id)
 
     return jsonify({"id": tid, "result": how}), (
         201 if how == "added" else 200)
@@ -836,9 +897,7 @@ def _uploaded_image(request_):
     if not payload:
         return jsonify({"error": "the uploaded image was empty"}), 400
     if not receipts.kind_of(payload):
-        return jsonify({
-            "error": "that is not an image this app recognises; a PNG, JPEG, "
-                     "GIF, BMP or WebP screenshot is what it expects"}), 400
+        return jsonify({"error": receipts.NOT_AN_IMAGE}), 400
     return payload
 
 
