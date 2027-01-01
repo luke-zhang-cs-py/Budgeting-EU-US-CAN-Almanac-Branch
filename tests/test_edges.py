@@ -7,10 +7,13 @@ against a real failure mode -- a proxy that breaks TLS, an ECB file with an
 """
 import csv
 import datetime as dt
+import http.server
 import io
 import os
+import shutil
 import subprocess
 import sys
+import threading
 import urllib.error
 import zipfile
 
@@ -115,6 +118,37 @@ def test_a_curl_timeout_is_not_a_crash(monkeypatch):
     monkeypatch.setattr(fetch.urllib.request, "urlopen", refuse)
     monkeypatch.setattr(fetch.subprocess, "run", expire)
     assert fetch.get("https://example.invalid/x.zip") is None
+
+
+@pytest.mark.skipif(not shutil.which("curl"), reason="no curl on PATH")
+def test_an_http_error_page_is_not_a_download():
+    """A real 404 from a real server, through the real urllib and curl.
+
+    urllib raises HTTPError on it and falls through to curl -- which,
+    without --fail, exits 0 whatever the status and handed the error page
+    back as "the bytes at url". Every caller then had to notice that a
+    zip or a JSON document was really an HTML page; the contract says
+    None, and now both halves of the ladder keep it.
+    """
+    class NotFound(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b"<html>404: no such file</html>"
+            self.send_response(404)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), NotFound)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        assert fetch.get(f"http://127.0.0.1:{port}/x.zip", timeout=10) is None
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 # ==========================================================================
