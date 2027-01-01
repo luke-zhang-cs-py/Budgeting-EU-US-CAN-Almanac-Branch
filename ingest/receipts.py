@@ -58,6 +58,10 @@ MAGIC = (
 # WebP is "RIFF....WEBP" -- a container, so the marker is not at offset zero.
 RIFF_WEBP = (b"RIFF", b"WEBP")
 
+# What an upload that is none of those is told, by the route and by store().
+NOT_AN_IMAGE = ("that is not an image this app recognises; a PNG, JPEG, GIF, "
+                "BMP or WebP screenshot is what it expects")
+
 # The registered media type for each suffix above, for serving a stored file
 # back. Not "image/" plus the suffix: that made JPEG "image/jpg", which is
 # not a registered type, on responses that also send nosniff.
@@ -462,9 +466,7 @@ def store(payload, directory=None):
     """
     suffix = kind_of(payload)
     if not suffix:
-        raise ReceiptError(
-            "that is not an image this app recognises; a PNG, JPEG, GIF, BMP "
-            "or WebP screenshot is what it expects")
+        raise ReceiptError(NOT_AN_IMAGE)
 
     name = hashlib.sha256(payload).hexdigest()[:db.DIGEST_CHARS] + suffix
     where = os.path.join(folder(directory), name)

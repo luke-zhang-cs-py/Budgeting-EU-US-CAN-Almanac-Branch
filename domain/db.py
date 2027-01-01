@@ -210,10 +210,16 @@ def session(directory=None):
 
 
 def connect(directory=None):
-    """A connection with the schema applied and foreign keys on.
+    """A connection with the schema applied.
 
     Rows come back as sqlite3.Row so callers read by name. Positional access
     to a widening table is how a column gets read as the wrong field.
+
+    Foreign keys are not switched on -- SQLite's default is off and nothing
+    here issues PRAGMA foreign_keys -- so the REFERENCES on
+    transactions.card_id describes the relationship rather than enforcing
+    it. That is why cards.remove and cards.attribute check and detach for
+    themselves. (This docstring used to say "and foreign keys on".)
     """
     path = db_path(directory)
     os.makedirs(os.path.dirname(path), exist_ok=True)

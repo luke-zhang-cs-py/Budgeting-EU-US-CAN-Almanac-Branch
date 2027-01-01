@@ -268,7 +268,6 @@ def _converted(row, directory=None):
     indistinguishable from a free purchase.
     """
     out = dict(row)
-    out["spent_on"] = row["spent_on"]
     out["amount_eur_text"] = money.format(row["amount_eur"], "EUR")
     out["rate_note"] = ""
     out["rate_date"] = ""

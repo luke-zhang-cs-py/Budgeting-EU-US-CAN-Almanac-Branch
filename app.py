@@ -872,9 +872,7 @@ def _uploaded_image(request_):
     if not payload:
         return jsonify({"error": "the uploaded image was empty"}), 400
     if not receipts.kind_of(payload):
-        return jsonify({
-            "error": "that is not an image this app recognises; a PNG, JPEG, "
-                     "GIF, BMP or WebP screenshot is what it expects"}), 400
+        return jsonify({"error": receipts.NOT_AN_IMAGE}), 400
     return payload
 
 
