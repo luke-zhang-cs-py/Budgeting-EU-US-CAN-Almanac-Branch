@@ -528,7 +528,7 @@ def _receipt_files(app, ctx):
         with open(where, "rb") as handle:
             body = handle.read()
         kind = receipts.kind_of(body) or ".png"
-        return Response(body, mimetype=f"image/{kind.lstrip('.')}")
+        return Response(body, mimetype=receipts.MEDIA_TYPES[kind])
 
 
 def _live(app, ctx):

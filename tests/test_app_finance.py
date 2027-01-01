@@ -373,6 +373,28 @@ def test_a_stored_screenshot_can_be_served_back(client, monkeypatch):
     assert reply.get_data() == PNG
 
 
+@pytest.mark.parametrize("payload,mimetype", [
+    (b"\xff\xd8\xff\xe0" + b"a phone photo", "image/jpeg"),
+    (b"GIF89a" + b"an animation", "image/gif"),
+    (b"BM" + b"a bitmap", "image/bmp"),
+    (b"RIFF\x00\x00\x00\x00WEBP" + b"a webp", "image/webp"),
+])
+def test_every_kind_of_screenshot_is_served_as_its_registered_type(
+        client, monkeypatch, payload, mimetype):
+    """A JPEG went out as "image/jpg", built from the ".jpg" suffix.
+
+    That is not a registered type. Browsers mostly render it anyway, but
+    this app sends nosniff on every response, which is a promise that the
+    Content-Type is the truth -- and for the commonest format a phone
+    camera produces, it was not.
+    """
+    stub_engine(monkeypatch, [a_box("-52,30 EUR", height=34)])
+    stored = upload(client, "/api/receipt/read", payload).get_json()["stored"]
+    reply = client.get(f"/receipt/{stored}")
+    assert reply.status_code == 200
+    assert reply.mimetype == mimetype
+
+
 @pytest.mark.parametrize("name", [
     "../../../etc/passwd", "nope.png", "0" * 32 + ".png",
 ])

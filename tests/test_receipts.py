@@ -370,6 +370,13 @@ def test_what_is_not_an_image(payload):
     assert receipts.kind_of(payload) is None
 
 
+def test_every_kind_the_sniffer_knows_has_a_media_type():
+    """A format added to MAGIC without one would be stored on upload and then
+    fail with a KeyError when the page asked to see it."""
+    known = {suffix for _magic, suffix in receipts.MAGIC} | {".webp"}
+    assert set(receipts.MEDIA_TYPES) == known
+
+
 def test_a_stored_receipt_is_named_by_its_contents(data_dir):
     name = receipts.store(PNG)
     assert re.fullmatch(r"[0-9a-f]{32}\.png", name)

@@ -58,6 +58,12 @@ MAGIC = (
 # WebP is "RIFF....WEBP" -- a container, so the marker is not at offset zero.
 RIFF_WEBP = (b"RIFF", b"WEBP")
 
+# The registered media type for each suffix above, for serving a stored file
+# back. Not "image/" plus the suffix: that made JPEG "image/jpg", which is
+# not a registered type, on responses that also send nosniff.
+MEDIA_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif",
+               ".bmp": "image/bmp", ".webp": "image/webp"}
+
 # A currency marker sitting on or beside the number. "$" is deliberately not
 # resolved to a currency: on a CIBC statement it is Canadian and on a US
 # receipt it is not, and there is nothing in a screenshot that settles it.
