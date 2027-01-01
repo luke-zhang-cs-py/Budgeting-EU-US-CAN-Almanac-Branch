@@ -7,7 +7,9 @@ the rest of the year.
 """
 import datetime as dt
 import os
+import sqlite3
 import sys
+import time
 
 import pytest
 
@@ -279,6 +281,30 @@ def test_a_sweep_that_raises_does_not_stop_the_watching(wallet, monkeypatch):
     time.sleep(0.15)
     assert sources.status(directory)["watching"] is True
     assert sources.stop_watching() is True
+
+
+def test_a_sweep_that_raises_is_reported_in_the_status(wallet, monkeypatch):
+    """The timer swallowed the failure under a comment saying "the problem is
+    visible in status()". It was not: _last is written only after a sweep
+    succeeds, so a locked database left status() describing the last good
+    sweep, for as long as the failure lasted."""
+    conn, directory, _inbox = wallet
+
+    def explode(*_a, **_k):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(sources, "sweep", explode)
+    sources.start_watching(directory, interval=0.01)
+    deadline = time.monotonic() + 5
+    while (not sources.status(directory)["last"]["at"]
+           and time.monotonic() < deadline):
+        time.sleep(0.01)
+    sources.stop_watching()
+
+    last = sources.status(directory)["last"]
+    assert last["at"], "the failed sweep was never recorded"
+    assert last["problems"][0]["status"] == "failed"
+    assert "database is locked" in last["problems"][0]["why"]
 
 
 def test_watching_starts_once_and_stops(wallet):
