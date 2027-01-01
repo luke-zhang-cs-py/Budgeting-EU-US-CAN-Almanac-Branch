@@ -616,8 +616,8 @@ def _live(app, ctx):
             "converted_text": money.format(out["converted_minor"], target),
             "fee_text": money.format(out["fee_minor"], target),
             "total_text": money.format(out["total_minor"], target),
-            "fee_percent": fee_bp / fxcost.BASIS_POINTS * 100,
-            "fee_percent_text": f"{fee_bp / fxcost.BASIS_POINTS * 100:.2f}%",
+            "fee_percent": fxcost.fee_percent(fee_bp),
+            "fee_percent_text": fxcost.percent_text(fee_bp),
             "published": got["published"],
             "daily_reference": got["daily_reference"],
         }))
@@ -631,8 +631,7 @@ def _cards(app, ctx):
                 "cards": cards.balances(conn, ctx.month(), ctx.directory),
                 "currencies": list(money.CURRENCIES),
                 "default_fee_bp": cards.DEFAULT_FEE_BP,
-                "default_fee_text":
-                    f"{cards.DEFAULT_FEE_BP / fxcost.BASIS_POINTS * 100:.2f}%",
+                "default_fee_text": fxcost.percent_text(cards.DEFAULT_FEE_BP),
             })
 
     @app.route("/api/cards", methods=["POST"])
@@ -692,8 +691,7 @@ def _card_insight(app, ctx):
         return jsonify(dict(
             found, available=True,
             percent_text=f"{found['percent']:.2f}%",
-            published_text=(
-                f"{found['published_bp'] / fxcost.BASIS_POINTS * 100:.2f}%")))
+            published_text=fxcost.percent_text(found["published_bp"])))
 
     @app.route("/api/transaction/<int:tid>/card", methods=["POST"])
     def attribute_card(tid):

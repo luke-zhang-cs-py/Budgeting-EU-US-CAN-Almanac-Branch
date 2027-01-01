@@ -400,8 +400,8 @@ def measured_fee(connection, card_id, directory=None):
 
 def _as_dict(row):
     card = dict(row)
-    card["fee_percent"] = card["fee_bp"] / fxcost.BASIS_POINTS * 100
-    card["fee_text"] = f"{card['fee_percent']:.2f}%"
+    card["fee_percent"] = fxcost.fee_percent(card["fee_bp"])
+    card["fee_text"] = fxcost.percent_text(card["fee_bp"])
     card["label"] = (f"{card['name']} ..{card['mask']}" if card["mask"]
                      else card["name"])
     return card

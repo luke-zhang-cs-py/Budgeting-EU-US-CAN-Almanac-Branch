@@ -488,3 +488,12 @@ def test_a_headerless_file_of_bare_figures_maps_only_the_amount():
     assert mapping["date"] is None
     assert mapping["description"] is None
     assert mapping["amount"] == "column 1"
+
+
+@pytest.mark.parametrize("fee_bp,text", [
+    (250, "2.50%"), (0, "0.00%"), (199, "1.99%"), (1000, "10.00%"),
+])
+def test_a_fee_in_basis_points_reads_as_a_percentage(fee_bp, text):
+    """The one formatter the routes and the card listing now share."""
+    assert fxcost.percent_text(fee_bp) == text
+    assert fxcost.fee_percent(fee_bp) == pytest.approx(fee_bp / 100)
