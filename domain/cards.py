@@ -27,6 +27,7 @@ import datetime as dt
 import sqlite3
 
 from core import money
+from domain import db
 from fx import fxcost
 from fx import fxrates
 
@@ -270,8 +271,8 @@ def balances(connection, month=None, directory=None):
 
 
 def _rows_for(connection, card_id, month):
-    args = [card_id]
-    clause = "WHERE card_id = ? AND category != 'Income'"
+    args = [card_id, db.INCOME]
+    clause = "WHERE card_id = ? AND category != ?"
     if month:
         clause += " AND spent_on LIKE ?"
         args.append(f"{month}-%")

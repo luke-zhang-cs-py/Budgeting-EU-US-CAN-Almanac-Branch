@@ -174,6 +174,11 @@ CREATE INDEX IF NOT EXISTS idx_tx_card ON transactions(card_id);
 
 UNCATEGORISED = "Uncategorised"
 
+# The category that is money in rather than spending. Every total of what was
+# spent leaves it out -- ledger's three and the card balances -- and the name
+# was written as a SQL literal in each of them, in two modules.
+INCOME = "Income"
+
 _lock = threading.Lock()
 
 
