@@ -28,7 +28,7 @@ import io
 import os
 import threading
 import zipfile
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from core import fetch
 from core import money
@@ -108,18 +108,41 @@ def _parse_history(raw, wanted=None):
                     on = dt.datetime.strptime(row[0].strip(), _DATE).date()
                 except ValueError:
                     continue
-                day = {}
-                for cur, index in columns.items():
-                    text = row[index].strip() if index < len(row) else ""
-                    if not text or text == "N/A":
-                        continue
-                    try:
-                        day[cur] = Decimal(text)
-                    except Exception:
-                        continue
+                day = _day((cur, row[index] if index < len(row) else "")
+                           for cur, index in columns.items())
                 if day:
                     out[on] = day
     return out
+
+
+def _day(cells):
+    """{currency: Decimal} from (currency, text) pairs; unreadable ones left out.
+
+    One reader for both files. _parse_history and load each had their own
+    copy of this loop, each wrapping Decimal() in `except Exception` -- broad
+    enough to hide a real bug, and still not enough: Decimal("NaN") does not
+    raise at all, and the first comparison against it later does, as an
+    InvalidOperation nothing upstream catches.
+    """
+    day = {}
+    for currency, text in cells:
+        value = _rate_cell(text)
+        if value is not None:
+            day[currency] = value
+    return day
+
+
+def _rate_cell(text):
+    """A rate cell as a Decimal, or None: blank, the ECB's "N/A", and anything
+    that is not a finite number are all a day with no rate."""
+    text = (text or "").strip()
+    if not text or text == "N/A":
+        return None
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() else None
 
 
 def refresh(directory=None, timeout=120):
@@ -161,36 +184,40 @@ def load(directory=None):
             return _cache
         if not os.path.exists(path):
             return None
-        rates = {}
-        try:
-            with open(path, encoding="utf-8", newline="") as handle:
-                reader = csv.DictReader(handle)
-                # Whatever the file's header carries, not a fixed pair. For
-                # the app's own cache that is exactly money.TARGETS; the
-                # pound wallet ships a date,CAD,GBP file to the same reader.
-                columns = [name for name in (reader.fieldnames or [])
-                           if name and name.strip() != "date"]
-                for row in reader:
-                    try:
-                        on = dt.datetime.strptime(row["date"].strip(), _DATE).date()
-                    except (ValueError, KeyError, AttributeError):
-                        continue
-                    day = {}
-                    for cur in columns:
-                        text = (row.get(cur) or "").strip()
-                        if text:
-                            try:
-                                day[cur] = Decimal(text)
-                            except Exception:
-                                continue
-                    if day:
-                        rates[on] = day
-        except (OSError, csv.Error):
-            return None
+        rates = _read_cache(path)
         if not rates:
             return None
         _cache, _cache_path = rates, path
         return _cache
+
+
+def _read_cache(path):
+    """{date: {currency: Decimal}} from the cache file; None if unreadable.
+
+    Split out of load(), which measured cyclomatic complexity 14 with the
+    file reading inline -- the one function the 5 October audit left over
+    the threshold, with this split as the suggested fix.
+    """
+    rates = {}
+    try:
+        with open(path, encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            # Whatever the file's header carries, not a fixed pair. For the
+            # app's own cache that is exactly money.TARGETS; the pound wallet
+            # ships a date,CAD,GBP file to the same reader.
+            columns = [name for name in (reader.fieldnames or [])
+                       if name and name.strip() != "date"]
+            for row in reader:
+                try:
+                    on = dt.datetime.strptime(row["date"].strip(), _DATE).date()
+                except (ValueError, KeyError, AttributeError):
+                    continue
+                day = _day((cur, row.get(cur)) for cur in columns)
+                if day:
+                    rates[on] = day
+    except (OSError, csv.Error):
+        return None
+    return rates
 
 
 def columns_of(rates):

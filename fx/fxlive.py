@@ -151,6 +151,10 @@ def _sane(code, value):
         rate = Decimal(str(value))
     except (InvalidOperation, ValueError):
         return None
+    # Decimal reads "NaN" without complaint, and the comparison below would
+    # then raise InvalidOperation rather than answer.
+    if not rate.is_finite():
+        return None
     low, high = SANE.get(code, (Decimal(0), Decimal("1e9")))
     if not low <= rate <= high:
         return None

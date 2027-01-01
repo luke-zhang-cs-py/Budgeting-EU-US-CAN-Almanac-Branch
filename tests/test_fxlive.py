@@ -250,3 +250,15 @@ def test_a_timestamp_without_a_timezone_is_still_read(monkeypatch):
                        "rates": {"CAD": 1.6043}}).encode()
     monkeypatch.setattr(fetch, "get", answering(body))
     assert fxlive.quote(now=NOW)["published"] == "2026-09-09"
+
+
+@pytest.mark.parametrize("cad", ["NaN", '"NaN"', '"sNaN"', "Infinity"])
+def test_a_rate_that_is_not_a_number_is_dropped_not_raised(cad):
+    """json.loads accepts a bare NaN, and Decimal() accepts "NaN" -- and then
+    `low <= rate` raises InvalidOperation. _read's contract is that a source
+    sending something unusable makes it return less, never raise: this took
+    /api/rate/live and /api/rate/estimate down with a 500."""
+    raw = ('{"date": "2026-09-09", "rates": {"CAD": %s, "USD": 1.1652}}'
+           % cad).encode()
+    got = fxlive._read(raw, "frankfurter", NOW)
+    assert got["rates"] == {"USD": Decimal("1.1652")}
