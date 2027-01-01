@@ -118,7 +118,7 @@ def create_app(directory=None, host=None):
     auth.configure(app, host or HOST)
 
     context = Context(directory)
-    for register in (_gatekeeping, _sessions,
+    for register in (_gatekeeping, _limits, _sessions,
                      _pages, _reading, _writing, _importing,
                      _budgets, _rules_and_rates, _watching, _exporting,
                      _receipts, _receipt_files, _live, _cards,
@@ -186,6 +186,15 @@ def _gatekeeping(app, ctx):
     @app.after_request
     def headers(response):
         return auth.harden(response, app.config.get("WALLET_PUBLIC", False))
+
+
+def _limits(app, ctx):
+    """What a request over MAX_UPLOAD_BYTES is told.
+
+    Its own group rather than a third function inside _gatekeeping, which
+    it pushed to cyclomatic complexity 11 -- the same reason the routes are
+    registered in groups at all.
+    """
 
     @app.errorhandler(413)
     def too_large(error):
