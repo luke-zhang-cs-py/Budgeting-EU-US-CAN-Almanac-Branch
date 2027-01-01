@@ -74,6 +74,31 @@ def test_grouping_all_the_way_through_is_a_whole_number(text):
     assert money.parse(text) == 123456700
 
 
+@pytest.mark.parametrize("text,cents", [
+    # The minus after the currency marker: how a Dutch locale formats a
+    # negative ("€ -52,30") and how a spreadsheet often writes one.
+    ("€-52.30", -5230),
+    ("€ -52,30", -5230),
+    ("EUR -5", -500),
+    # The typographic minus (U+2212), which a PDF statement or an OCR
+    # engine produces rather than the ASCII hyphen.
+    ("\u221252,30", -5230),
+    ("€ \u221252,30", -5230),
+    # The accounting form with the marker outside the brackets.
+    ("€(12,34)", -1234),
+    ("(12,34) EUR", -1234),
+])
+def test_a_minus_after_the_currency_marker_is_still_a_minus(text, cents):
+    """Only a leading "-" counted, so "€-52.30" came back as +52.30.
+
+    That is the silent sign flip importers.py exists to prevent: an expense
+    imported as income, which the budget then reports as money left. The
+    headerless-file classifier accepted "€-52.30" as an amount cell, so it
+    reached the ledger without any column being mapped wrong.
+    """
+    assert money.parse(text) == cents
+
+
 def test_a_json_true_is_not_one_euro():
     """bool is an int in Python, so `true` in a request body was 1.00."""
     with pytest.raises(money.MoneyError):
