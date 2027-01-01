@@ -10,7 +10,10 @@
 <!-- Everything here runs in this browser. The one thing fetched is the rate
      file beside this page, which is why connect-src names 'self' and nothing
      else: there is no server to send a conversion to. The standalone build
-     inlines the rates and drops connect-src entirely. -->
+     inlines the rates and drops connect-src entirely.
+     No frame-ancestors: a policy in a <meta> element cannot carry it -- the
+     browser ignores it and logs a console error on every load -- and
+     a file opened from disk has no headers at all. -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'none';
   script-src 'self';
@@ -19,8 +22,7 @@
   img-src 'self' data:;
   connect-src 'self';
   base-uri 'none';
-  form-action 'none';
-  frame-ancestors 'none'">
+  form-action 'none'">
 
 <script src="../../docs/app/theme.js"></script>
 <link rel="stylesheet" href="../../docs/fonts.css">
