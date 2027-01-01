@@ -264,8 +264,8 @@ def test_a_cached_rate_that_is_not_a_rate_is_left_out(tmp_path, cell):
     assert out["CAD"]["cents"] == money.convert(5230, "1.6033")
 
 
-def test_an_ecb_rate_that_is_not_a_rate_is_left_out_on_refresh(tmp_path,
-                                                                monkeypatch):
+def test_an_ecb_rate_that_is_not_a_rate_is_left_out_on_refresh(
+        tmp_path, monkeypatch):
     serve_ecb(monkeypatch, "Date, USD, CAD,\n"
                            "2026-04-07, 1.1700, 1.6100,\n"
                            "2026-04-06, NaN, Infinity,\n"
