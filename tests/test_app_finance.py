@@ -296,6 +296,28 @@ def test_an_upload_that_is_not_an_image_is_a_400(client, payload, why):
     assert upload(client, "/api/receipt/read", payload).status_code == 400, why
 
 
+def test_an_upload_over_the_limit_is_refused_in_json(client):
+    """Every /api/ answer is read by fetch() as JSON, and Werkzeug's own 413
+    is an HTML page -- so a photo of a receipt over the limit (a modern
+    phone's full-resolution JPEG can be) surfaced on the page as a JSON
+    parse error, "Unexpected token '<'", instead of as what went wrong."""
+    big = PNG + b"x" * web.MAX_UPLOAD_BYTES
+    reply = upload(client, "/api/receipt/read", big)
+    assert reply.status_code == 413
+    assert "MB" in reply.get_json()["error"]
+
+
+def test_an_oversized_form_off_the_api_keeps_its_own_page(client):
+    """Only the API answers in JSON; a page's form post is not a fetch()."""
+    # With a token in the session and none in the header, the CSRF check
+    # reads the form -- which is where the limit bites a plain form post.
+    client.get("/")
+    reply = client.post("/logout", data={"csrf_token": "x" * (
+        web.MAX_UPLOAD_BYTES + 1)}, no_csrf=True)
+    assert reply.status_code == 413
+    assert not reply.is_json
+
+
 def test_no_file_at_all_is_a_400(client):
     assert client.post("/api/receipt/read").status_code == 400
 

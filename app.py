@@ -187,6 +187,22 @@ def _gatekeeping(app, ctx):
     def headers(response):
         return auth.harden(response, app.config.get("WALLET_PUBLIC", False))
 
+    @app.errorhandler(413)
+    def too_large(error):
+        """An upload over MAX_UPLOAD_BYTES, said in the form the caller reads.
+
+        The same split as the checks above. Werkzeug's own 413 is an HTML
+        page, and every /api/ answer is read by fetch() as JSON -- so a
+        receipt photo over the limit surfaced as "Unexpected token '<'"
+        rather than as what went wrong.
+        """
+        if request.path.startswith("/api/"):
+            return jsonify({
+                "error": f"that upload is larger than the "
+                         f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB this app "
+                         f"accepts"}), 413
+        return error
+
 
 def _sessions(app, ctx):
     @app.route("/health")
