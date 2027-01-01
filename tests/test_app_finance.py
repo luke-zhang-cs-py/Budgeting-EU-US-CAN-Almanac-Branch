@@ -497,6 +497,28 @@ def test_saving_a_receipt_against_a_card_that_is_not_there_is_a_400(client):
                 card_id=999).status_code == 400
 
 
+def test_a_refused_save_records_nothing(client):
+    """The 400 used to arrive after the purchase had been written.
+
+    The row was inserted first and the card checked second, so the caller
+    was told the save failed while the purchase sat in the ledger with no
+    card. Sending it again with the right card then came back "duplicate"
+    -- and a duplicate deliberately keeps what the first save gave it -- so
+    the card could never be attached that way. A refusal has to mean that
+    nothing happened.
+    """
+    fields = {"date": "2026-09-08", "description": "REWE", "amount": "52.30"}
+    assert post(client, "/api/receipt/save", card_id=999,
+                **fields).status_code == 400
+    assert client.get("/api/transactions").get_json()["transactions"] == []
+
+    cid = a_card(client)
+    again = post(client, "/api/receipt/save", card_id=cid, **fields)
+    assert again.status_code == 201
+    row = client.get("/api/transactions").get_json()["transactions"][0]
+    assert row["card_id"] == cid
+
+
 def test_estimating_nothing_is_a_400(client, monkeypatch):
     """money.parse reads "0.00" as zero, and there is nothing to estimate."""
     monkeypatch.setattr(fetch, "get", lambda *a, **k: QUOTE)

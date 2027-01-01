@@ -764,7 +764,16 @@ def _record_confirmed(conn, body, amount, stored):
     before the route groups. The branching is all here: what the ledger says
     happened, whether there is a screenshot to attach, and whether a card was
     named.
+
+    The card is checked before anything is written. It was checked after,
+    so a save against a card that did not exist answered 400 with the
+    purchase already in the ledger -- and the corrected re-send was a
+    duplicate, which by design keeps what the first save gave it.
     """
+    card_id = _int_or_none(body.get("card_id"))
+    if card_id and not cards.get(conn, card_id):
+        return jsonify({"error": "no such card"}), 400
+
     try:
         tid, how = ledger.add(
             conn, body.get("date") or dt.date.today().isoformat(),
@@ -785,12 +794,8 @@ def _record_confirmed(conn, body, amount, stored):
             conn.execute("UPDATE transactions SET receipt = ? WHERE id = ?",
                          (stored, tid))
             conn.commit()
-        card_id = _int_or_none(body.get("card_id"))
         if card_id:
-            try:
-                cards.attribute(conn, tid, card_id)
-            except cards.CardError as bad:
-                return jsonify({"error": str(bad)}), 400
+            cards.attribute(conn, tid, card_id)
 
     return jsonify({"id": tid, "result": how}), (
         201 if how == "added" else 200)
