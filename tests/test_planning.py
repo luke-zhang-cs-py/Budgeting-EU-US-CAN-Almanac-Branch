@@ -119,11 +119,18 @@ def test_a_single_odd_month_is_not_a_new_price(conn):
 
 def test_the_monthly_cost_excludes_what_has_lapsed(conn):
     """Counting a cancelled subscription in a running cost is how the figure
-    stops being believed."""
+    stops being believed.
+
+    Asked about THIS month, as every other test here is. monthly_cost used
+    to read the wall clock, so from 1 December 2026 the Netflix seen last in
+    September had itself lapsed and this failed on a calendar date alone --
+    and the subscription report mixed a cost as of today with a status as
+    of the month being looked at.
+    """
     subs(conn, "NETFLIX.COM", ("2026-07", "2026-08", THIS), 1399)
     subs(conn, "AUDIBLE UK", ("2026-03", "2026-04", "2026-05"), 799,
          day="20")
-    cost = upcoming.monthly_cost(conn)
+    cost = upcoming.monthly_cost(conn, THIS, TODAY)
     assert cost["count"] == 1
     assert cost["monthly_minor"] == 1399
     assert cost["yearly_minor"] == 1399 * 12
@@ -138,8 +145,8 @@ def test_two_months_is_not_a_subscription(conn):
 def test_nothing_recorded_is_an_empty_report_not_an_error(conn):
     assert upcoming.status(conn, THIS, TODAY) == []
     assert upcoming.outstanding(conn, THIS, TODAY)["count"] == 0
-    assert upcoming.monthly_cost(conn)["monthly_minor"] == 0
-    assert upcoming.rises(conn) == []
+    assert upcoming.monthly_cost(conn, THIS, TODAY)["monthly_minor"] == 0
+    assert upcoming.rises(conn, THIS, TODAY) == []
 
 
 def test_expected_sorts_above_landed_and_lapsed(conn):

@@ -448,6 +448,19 @@ def test_the_subscription_report_finds_a_rise(client):
     assert body["rises"][0]["rise"]["by_minor"] == 500
 
 
+def test_the_subscription_cost_is_for_the_month_asked_about(client):
+    """One report, one month. The rows answered for ?month and the cost for
+    today, so looking back at September showed Netflix as landed and a
+    monthly cost of nothing -- it had lapsed by the wall clock."""
+    for month in ("2026-07", "2026-08", "2026-09"):
+        post(client, "/api/transaction", date=f"{month}-11",
+             description="NETFLIX.COM", amount="13.99")
+    body = client.get("/api/subscriptions?month=2026-09").get_json()
+    assert [r["state"] for r in body["rows"]] == ["landed"]
+    assert body["cost"]["count"] == 1
+    assert body["cost"]["monthly_minor"] == 1399
+
+
 def test_a_goal_can_be_created_listed_and_removed(client):
     reply = post(client, "/api/goals", name="Flight home", target="600",
                  due_on="2026-12-20")

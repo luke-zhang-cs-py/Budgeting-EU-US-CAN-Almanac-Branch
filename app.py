@@ -703,8 +703,8 @@ def _goals_and_subscriptions(app, ctx):
             return jsonify({
                 "rows": upcoming.status(conn, ctx.month()),
                 "outstanding": upcoming.outstanding(conn, ctx.month()),
-                "cost": upcoming.monthly_cost(conn),
-                "rises": upcoming.rises(conn),
+                "cost": upcoming.monthly_cost(conn, ctx.month()),
+                "rises": upcoming.rises(conn, ctx.month()),
             })
 
     @app.route("/api/goals")
